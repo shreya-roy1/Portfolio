@@ -4,6 +4,7 @@ import axios from 'axios';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Lock, Mail, MessageSquare, Send, X, CheckCircle2, Home, User, Briefcase, Share2, Download, FileText } from 'lucide-react';
 import { PdfViewer } from './components/PdfViewer';
+import { CustomVideoPlayer } from './components/IntroVideo/CustomVideoPlayer';
 import HeroSection from './sections/HeroSection';
 import AboutSection from './sections/AboutSection';
 import TechMatrixSection from './sections/TechMatrixSection';
@@ -91,6 +92,71 @@ export const App: React.FC = () => {
         });
     }
   }, [resumeRouteState.isActive, resumeRouteState.loading, resumeRouteState.requestedName]);
+
+  // Dynamic intro video route state (e.g. /intro/workready-labs or /intros/workready-labs)
+  const [introRouteState, setIntroRouteState] = useState<{
+    isActive: boolean;
+    loading: boolean;
+    found: boolean;
+    requestedSlug: string;
+    video: {
+      id: string;
+      slug: string;
+      title: string;
+      displayTitle: string;
+      companyName: string;
+      streamUrl: string;
+      pairedResumeId?: string | null;
+      pairedResumeUrl?: string | null;
+    } | null;
+  }>(() => {
+    const pathname = typeof window !== 'undefined' ? window.location.pathname : '';
+    const isIntro = pathname === '/intro' || pathname.startsWith('/intro/') || pathname === '/intros' || pathname.startsWith('/intros/');
+    const slug = isIntro ? pathname.replace(/^\/intros?\/?/, '').replace(/\/+$/, '') : '';
+    if (isIntro && !slug && typeof window !== 'undefined') {
+      window.history.replaceState({}, '', '/');
+      return { isActive: false, loading: false, found: false, requestedSlug: '', video: null };
+    }
+    return {
+      isActive: isIntro && Boolean(slug),
+      loading: isIntro && Boolean(slug),
+      found: false,
+      requestedSlug: slug,
+      video: null,
+    };
+  });
+
+  useEffect(() => {
+    if (introRouteState.isActive && introRouteState.loading && introRouteState.requestedSlug) {
+      axios
+        .get('/api/intros/resolve?slug=' + encodeURIComponent(introRouteState.requestedSlug))
+        .then((res) => {
+          if (res.data?.found && res.data?.video) {
+            setIntroRouteState((prev) => ({
+              ...prev,
+              loading: false,
+              found: true,
+              video: res.data.video,
+            }));
+          } else {
+            setIntroRouteState((prev) => ({
+              ...prev,
+              loading: false,
+              found: false,
+              video: null,
+            }));
+          }
+        })
+        .catch(() => {
+          setIntroRouteState((prev) => ({
+            ...prev,
+            loading: false,
+            found: false,
+            video: null,
+          }));
+        });
+    }
+  }, [introRouteState.isActive, introRouteState.loading, introRouteState.requestedSlug]);
   
   // Header animation states
   const [activeTab, setActiveTab] = useState<string>('home');
@@ -104,23 +170,40 @@ export const App: React.FC = () => {
   const projectsRef = useRef<HTMLDivElement>(null);
   const contactRef = useRef<HTMLDivElement>(null);
 
+  const exitIntroRoute = () => {
+    if (introRouteState.isActive) {
+      window.history.pushState({}, '', '/');
+      setIntroRouteState((prev) => ({ ...prev, isActive: false }));
+    }
+  };
+
   const scrollToHome = () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    exitIntroRoute();
+    setTimeout(() => window.scrollTo({ top: 0, behavior: 'smooth' }), 50);
   };
 
   const scrollToAbout = () => {
-    const el = document.getElementById('about');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    exitIntroRoute();
+    setTimeout(() => {
+      const el = document.getElementById('about');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
   const scrollToProjects = () => {
-    const el = document.getElementById('projects');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    exitIntroRoute();
+    setTimeout(() => {
+      const el = document.getElementById('projects');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
   const scrollToSocials = () => {
-    const el = document.getElementById('resume');
-    if (el) el.scrollIntoView({ behavior: 'smooth' });
+    exitIntroRoute();
+    setTimeout(() => {
+      const el = document.getElementById('resume');
+      if (el) el.scrollIntoView({ behavior: 'smooth' });
+    }, 50);
   };
 
   // Scroll observer to automatically sync active tab
@@ -247,25 +330,134 @@ export const App: React.FC = () => {
         </div>
       </header>
 
-      {/* 1. Hero Section (Antigravity Research Lab) */}
-      <div id="home">
-        <HeroSection 
-          onResumeClick={handleResumePreview}
-        />
-      </div>
+      {introRouteState.isActive ? (
+        <section className="relative z-10 min-h-[85vh] pt-28 pb-20 px-4 md:px-8 flex flex-col items-center justify-center">
+          {introRouteState.loading ? (
+            <div className="flex flex-col items-center gap-3 p-10 rounded-3xl bg-[#0a0a0f]/90 border border-white/10 shadow-2xl">
+              <div className="w-9 h-9 rounded-full border-2 border-indigo-500 border-t-transparent animate-spin" />
+              <p className="text-xs font-mono uppercase tracking-widest text-indigo-400">
+                Loading Video Introduction...
+              </p>
+            </div>
+          ) : introRouteState.found && introRouteState.video ? (
+            <div className="w-full max-w-5xl mx-auto space-y-8">
+              <div className="text-center">
+                <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold text-white tracking-tight">
+                  {introRouteState.video.displayTitle || `Video Introduction - ${introRouteState.video.companyName}`}
+                </h1>
+              </div>
 
-      {/* 2. About Section (Overview & split globe) */}
-      <AboutSection />
+              <CustomVideoPlayer
+                src={introRouteState.video.streamUrl}
+                title={introRouteState.video.title}
+                companyName={introRouteState.video.companyName}
+              />
 
-      {/* 2.5 Technical Capabilities Section (The Tech Matrix) */}
-      <div id="architecture">
-        <TechMatrixSection />
-      </div>
+              {/* Candidate Card & Paired Resume */}
+              <div className="max-w-4xl mx-auto rounded-2xl bg-[#0a0a0f]/85 border border-white/10 backdrop-blur-xl p-6 md:p-8 shadow-2xl">
+                <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+                  <div className="max-w-xl space-y-1.5">
+                    <h4 className="text-lg font-bold text-white">Shreya Roy</h4>
+                    <p className="text-xs font-mono font-semibold text-indigo-400">
+                      Full-Stack Developer & Software Engineer
+                    </p>
+                    <p className="text-xs sm:text-sm text-slate-400 leading-relaxed pt-1">
+                      Thank you for reviewing my video introduction! Feel free to explore my full interactive portfolio, production projects, and verified resume using the navigation links above or buttons below.
+                    </p>
+                  </div>
 
-      {/* 3. Projects Section (Research Paper Slide deck stacking) */}
-      <div id="projects" ref={projectsRef}>
-        <ProjectsSection />
-      </div>
+                  <div className="flex flex-wrap items-center gap-3 shrink-0">
+                    {introRouteState.video.pairedResumeUrl ? (
+                      <a
+                        href={introRouteState.video.pairedResumeUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors"
+                      >
+                        <FileText size={15} />
+                        View Resume
+                      </a>
+                    ) : (
+                      <button
+                        onClick={() => setIsResumeOpen(true)}
+                        className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(99,102,241,0.35)] transition-colors"
+                      >
+                        <FileText size={15} />
+                        View Resume
+                      </button>
+                    )}
+
+                    <button
+                      onClick={scrollToProjects}
+                      className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition-colors"
+                    >
+                      <Briefcase size={15} />
+                      Projects
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            /* Private 404 — Strictly NO list of other company intros */
+            <div className="w-full max-w-lg mx-auto rounded-3xl border border-white/10 bg-[#0a0a0f]/90 p-8 md:p-10 shadow-[0_30px_80px_rgba(0,0,0,0.9)] backdrop-blur-xl text-center space-y-5">
+              <div className="mx-auto w-14 h-14 rounded-full bg-rose-500/10 border border-rose-500/30 flex items-center justify-center text-rose-400">
+                <Lock size={24} />
+              </div>
+              <div>
+                <span className="inline-block px-3.5 py-1 rounded-full bg-rose-500/10 border border-rose-500/30 text-rose-400 text-[10px] font-mono font-semibold tracking-widest uppercase">
+                  404 // PRIVATE INTRO NOT FOUND
+                </span>
+              </div>
+              <h3 className="text-xl font-bold text-white">Video Introduction Not Found</h3>
+              <p className="text-xs sm:text-sm text-slate-400 leading-relaxed">
+                This video introduction link is invalid or has expired. Candidate video introductions are private and company-specific.
+              </p>
+              <p className="text-[11px] text-slate-500 font-mono">
+                Please verify the exact URL provided in your application screening invite.
+              </p>
+              <div className="pt-4 border-t border-white/10 flex flex-wrap justify-center gap-3">
+                <button
+                  onClick={scrollToHome}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold shadow-[0_0_20px_rgba(99,102,241,0.3)] transition-colors"
+                >
+                  <Home size={14} />
+                  Explore Portfolio
+                </button>
+                <button
+                  onClick={() => setIsResumeOpen(true)}
+                  className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl border border-indigo-500/40 bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-300 text-xs font-semibold transition-colors"
+                >
+                  <FileText size={14} />
+                  View Resume
+                </button>
+              </div>
+            </div>
+          )}
+        </section>
+      ) : (
+        <>
+          {/* 1. Hero Section (Antigravity Research Lab) */}
+          <div id="home">
+            <HeroSection 
+              onResumeClick={handleResumePreview}
+            />
+          </div>
+
+          {/* 2. About Section (Overview & split globe) */}
+          <AboutSection />
+
+          {/* 2.5 Technical Capabilities Section (The Tech Matrix) */}
+          <div id="architecture">
+            <TechMatrixSection />
+          </div>
+
+          {/* 3. Projects Section (Research Paper Slide deck stacking) */}
+          <div id="projects" ref={projectsRef}>
+            <ProjectsSection />
+          </div>
+        </>
+      )}
 
       {/* 4. Footer Section (Socials & Resume download) */}
       <div ref={contactRef}>

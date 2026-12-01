@@ -7,7 +7,8 @@ import {
   RefreshCw, 
   X,
   ExternalLink,
-  Plus
+  Plus,
+  Tag
 } from 'lucide-react';
 import axios from 'axios';
 import { PdfViewer } from '../PdfViewer';
@@ -38,6 +39,43 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
   const [publishingId, setPublishingId] = useState<string | null>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [previewTitle, setPreviewTitle] = useState('');
+
+  // Metadata edit modal state
+  const [editingResume, setEditingResume] = useState<ResumeRecord | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editCompany, setEditCompany] = useState('');
+  const [editRole, setEditRole] = useState('');
+  const [savingMeta, setSavingMeta] = useState(false);
+
+  const handleOpenEditMeta = (resume: ResumeRecord) => {
+    setEditingResume(resume);
+    setEditTitle(resume.title || '');
+    setEditCompany(resume.target_company || '');
+    setEditRole(resume.target_role || '');
+  };
+
+  const handleSaveMeta = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editingResume) return;
+    try {
+      setSavingMeta(true);
+      const res = await axios.put('/api/resumes', {
+        id: editingResume.id,
+        title: editTitle.trim(),
+        target_company: editCompany.trim(),
+        target_role: editRole.trim(),
+      });
+      const updated = res.data?.resume;
+      if (updated) {
+        setResumes((prev) => prev.map((r) => (r.id === editingResume.id ? { ...r, ...updated } : r)));
+      }
+      setEditingResume(null);
+    } catch (err: any) {
+      alert('Failed to update resume details: ' + (err.response?.data?.error || err.message));
+    } finally {
+      setSavingMeta(false);
+    }
+  };
 
   useEffect(() => {
     fetchResumes();
@@ -179,17 +217,48 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
                     )}
                   </div>
 
-                  <div className="space-y-1 text-xs text-slate-400">
-                    {resume.target_role && (
-                      <p className="line-clamp-1">
-                        <strong className="text-slate-300">Role:</strong> {resume.target_role}
-                      </p>
-                    )}
-                    {resume.target_company && (
-                      <p className="line-clamp-1">
-                        <strong className="text-slate-300">Company:</strong> {resume.target_company}
-                      </p>
-                    )}
+                  <div className="space-y-2 text-xs text-slate-400">
+                    <div className="flex flex-wrap gap-1.5">
+                      {resume.target_company ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditMeta(resume)}
+                          className="px-2 py-0.5 rounded-md bg-sky-500/15 border border-sky-400/40 text-sky-300 text-[11px] font-medium hover:bg-sky-500/25 transition-colors"
+                          title="Click to edit company"
+                        >
+                          {resume.target_company}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditMeta(resume)}
+                          className="px-2 py-0.5 rounded-md bg-white/5 border border-dashed border-sky-400/40 text-sky-300 text-[11px] hover:bg-white/10 transition-colors"
+                          title="Assign target company"
+                        >
+                          + Assign Company
+                        </button>
+                      )}
+
+                      {resume.target_role ? (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditMeta(resume)}
+                          className="px-2 py-0.5 rounded-md bg-white/10 border border-white/15 text-slate-200 text-[11px] font-medium hover:bg-white/20 transition-colors"
+                          title="Click to edit role"
+                        >
+                          {resume.target_role}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => handleOpenEditMeta(resume)}
+                          className="px-2 py-0.5 rounded-md bg-white/5 border border-dashed border-white/25 text-slate-400 text-[11px] hover:bg-white/10 transition-colors"
+                          title="Assign job role"
+                        >
+                          + Assign Role
+                        </button>
+                      )}
+                    </div>
                     <p className="text-[11px] text-slate-500">
                       Updated {new Date(resume.updated_at).toLocaleDateString()}
                     </p>
@@ -218,6 +287,13 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
                     >
                       <ExternalLink size={14} />
                     </a>
+                    <button
+                      onClick={() => handleOpenEditMeta(resume)}
+                      className="p-2 rounded-lg bg-white/5 hover:bg-sky-500/20 text-sky-400 hover:text-sky-300 transition-colors"
+                      title="Assign / Edit Company & Role"
+                    >
+                      <Tag size={14} />
+                    </button>
                     <button
                       onClick={() => onOpenStudioWithResume(resume.id)}
                       className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-indigo-400 hover:text-indigo-300 transition-colors"
@@ -288,6 +364,80 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
                 className="w-full h-full"
               />
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Assign / Edit Company & Role Metadata Modal */}
+      {editingResume && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm">
+          <div className="w-full max-w-md rounded-2xl bg-[#0e0e16] border border-white/15 shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-white/10 flex items-center justify-between">
+              <h3 className="text-sm font-bold text-indigo-300 flex items-center gap-2">
+                <Tag size={15} /> Assign Company & Job Role
+              </h3>
+              <button
+                onClick={() => !savingMeta && setEditingResume(null)}
+                className="text-slate-400 hover:text-white"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveMeta}>
+              <div className="p-6 space-y-4 text-xs">
+                <div>
+                  <label className="block font-semibold text-slate-300 mb-1.5">Resume Title *</label>
+                  <input
+                    type="text"
+                    value={editTitle}
+                    onChange={(e) => setEditTitle(e.target.value)}
+                    required
+                    className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-300 mb-1.5">Target Company</label>
+                  <input
+                    type="text"
+                    value={editCompany}
+                    onChange={(e) => setEditCompany(e.target.value)}
+                    placeholder="e.g. WorkReady Labs, Google"
+                    className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+
+                <div>
+                  <label className="block font-semibold text-slate-300 mb-1.5">Target Job Role</label>
+                  <input
+                    type="text"
+                    value={editRole}
+                    onChange={(e) => setEditRole(e.target.value)}
+                    placeholder="e.g. Software Engineering Intern"
+                    className="w-full px-3 py-2 rounded-lg bg-white/5 border border-white/15 text-white focus:outline-none focus:border-indigo-500"
+                  />
+                </div>
+              </div>
+
+              <div className="px-6 py-4 border-t border-white/10 flex justify-end gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setEditingResume(null)}
+                  disabled={savingMeta}
+                  className="px-4 py-2 rounded-lg bg-white/10 hover:bg-white/15 text-slate-200 text-xs font-semibold"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={savingMeta}
+                  className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-500 disabled:opacity-50 text-white text-xs font-semibold"
+                >
+                  {savingMeta ? 'Saving...' : 'Save Details'}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}

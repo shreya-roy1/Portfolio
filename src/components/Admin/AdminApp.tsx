@@ -9,17 +9,19 @@ import {
    
   AlertCircle,
   ShieldCheck,
-  RefreshCw
+  RefreshCw,
+  Video
 } from 'lucide-react';
 import axios from 'axios';
 import { ProjectManagement } from './ProjectManagement';
 import { ResumeDisplay } from './ResumeDisplay';
 import { ResumeStudio } from './ResumeStudio';
+import { IntroVideoManager } from './IntroVideoManager';
 
 export const AdminApp: React.FC = () => {
   const [isAuthenticated, setIsAuthenticated] = useState<boolean | null>(null);
   const [user, setUser] = useState<{ id: string; email: string; name: string; role: string } | null>(null);
-  const [activeTab, setActiveTab] = useState<'projects' | 'resume_display' | 'resume_studio'>('projects');
+  const [activeTab, setActiveTab] = useState<'projects' | 'resume_display' | 'resume_studio' | 'video_intros'>('projects');
   const [selectedStudioResumeId, setSelectedStudioResumeId] = useState<string | null>(null);
 
   // Login form state
@@ -219,6 +221,18 @@ export const AdminApp: React.FC = () => {
                 <Sparkles size={14} />
                 AI Resume Studio
               </button>
+
+              <button
+                onClick={() => setActiveTab('video_intros')}
+                className={`px-3.5 py-1.5 rounded-lg transition-colors flex items-center gap-1.5 ${
+                  activeTab === 'video_intros'
+                    ? 'bg-indigo-600 text-white shadow'
+                    : 'text-slate-400 hover:text-white'
+                }`}
+              >
+                <Video size={14} />
+                Video Intros
+              </button>
             </nav>
           </div>
 
@@ -267,6 +281,12 @@ export const AdminApp: React.FC = () => {
           >
             Studio
           </button>
+          <button
+            onClick={() => setActiveTab('video_intros')}
+            className={`px-3 py-1 rounded-lg ${activeTab === 'video_intros' ? 'bg-indigo-600 text-white' : 'text-slate-400'}`}
+          >
+            Intros
+          </button>
         </div>
       </header>
 
@@ -288,6 +308,7 @@ export const AdminApp: React.FC = () => {
         {activeTab === 'resume_studio' && (
           <ResumeStudio initialResumeId={selectedStudioResumeId} />
         )}
+        {activeTab === 'video_intros' && <IntroVideoManager />}
       </main>
 
     </div>

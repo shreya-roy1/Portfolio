@@ -6,6 +6,7 @@ const crypto = require('crypto');
 const axios = require('axios');
 const { neon } = require('@neondatabase/serverless');
 const { S3Client, GetObjectCommand, PutObjectCommand, DeleteObjectCommand } = require('@aws-sdk/client-s3');
+const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const { GoogleGenerativeAI } = require('@google/generative-ai');
 
 require('dotenv').config({ path: path.resolve(__dirname, '../.env.local') });
@@ -358,12 +359,17 @@ app.put('/api/resumes', async (req, res) => {
       }));
     }
 
+    const updatedTitle = title !== undefined && String(title).trim() ? String(title).trim() : resume[0].title;
+    const updatedRole = target_role !== undefined ? (String(target_role).trim() || null) : resume[0].target_role;
+    const updatedCompany = target_company !== undefined ? (String(target_company).trim() || null) : resume[0].target_company;
+    const updatedJd = jd_text !== undefined ? jd_text : resume[0].jd_text;
+
     const updated = await sql`
       UPDATE portfolio_resume SET
-        title = COALESCE(${title}, title),
-        target_role = COALESCE(${target_role}, target_role),
-        target_company = COALESCE(${target_company}, target_company),
-        jd_text = COALESCE(${jd_text}, jd_text),
+        title = ${updatedTitle},
+        target_role = ${updatedRole},
+        target_company = ${updatedCompany},
+        jd_text = ${updatedJd},
         updated_at = NOW()
       WHERE id = ${id}
       RETURNING *;
@@ -842,6 +848,343 @@ RULES:
 
     return res.json({ success: true, latex: output });
   } catch (err) {
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// ============================================================
+// INTRO VIDEOS: Stream-Only, Exact-Match & Admin Management
+// ============================================================
+
+const INITIAL_PRELOAD_CHUNK_SIZE = 8 * 1024 * 1024; // 8 MB initial preload runway
+const DEFAULT_CHUNK_SIZE = 5 * 1024 * 1024; // 5 MB subsequent chunks
+
+function normalizeIntroSlug(str) {
+  return String(str || '')
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9_-]/g, '-')
+    .replace(/-+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+// Public Exact-Match Resolve (NO fuzzy matching, NO listing of other videos)
+app.get('/api/intros/resolve', async (req, res) => {
+  const slug = req.query.slug || '';
+  if (!slug || typeof slug !== 'string' || !slug.trim()) {
+    return res.status(404).json({ found: false });
+  }
+
+  try {
+    const rows = await sql`
+      SELECT iv.id, iv.slug, iv.title, iv.company_name, iv.file_size, iv.paired_resume_id,
+             r.title as resume_title, r.target_company as resume_company
+      FROM public.intro_videos iv
+      LEFT JOIN portfolio_resume r ON r.id = iv.paired_resume_id
+      WHERE LOWER(iv.slug) = LOWER(${slug.trim()}) AND iv.is_active = true
+      LIMIT 1;
+    `;
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ found: false });
+    }
+
+    const video = rows[0];
+    const safeTitle = video.resume_title
+      ? video.resume_title.replace(/\.tex$/i, '').replace(/\s+/g, '_')
+      : null;
+
+    const pairedResumeUrl = safeTitle
+      ? `/resumes/${encodeURIComponent(safeTitle)}.pdf`
+      : video.paired_resume_id
+      ? `/resumes/${encodeURIComponent(video.paired_resume_id)}.pdf`
+      : null;
+
+    return res.json({
+      found: true,
+      video: {
+        id: video.id,
+        slug: video.slug,
+        title: video.title,
+        displayTitle: `Video Introduction - ${video.company_name}`,
+        companyName: video.company_name,
+        streamUrl: `/api/intros/stream?slug=${encodeURIComponent(video.slug)}`,
+        pairedResumeId: video.paired_resume_id || null,
+        pairedResumeUrl,
+      },
+    });
+  } catch (err) {
+    console.error('Resolve intro error:', err);
+    return res.status(500).json({ found: false, error: 'Failed to resolve intro video' });
+  }
+});
+
+// Stream-Only HTTP 206 Partial Content Video Endpoint
+async function handleIntroStream(req, res) {
+  const slug = req.query.slug;
+  if (!slug || typeof slug !== 'string' || !slug.trim()) {
+    return res.status(404).json({ error: 'Video not found' });
+  }
+
+  try {
+    const rows = await sql`
+      SELECT id, slug, title, company_name, s3_key, mime_type, file_size
+      FROM public.intro_videos
+      WHERE LOWER(slug) = LOWER(${slug.trim()}) AND is_active = true
+      LIMIT 1;
+    `;
+
+    if (!rows || rows.length === 0) {
+      return res.status(404).json({ error: 'Video not found' });
+    }
+
+    const video = rows[0];
+    const totalSize = parseInt(video.file_size, 10);
+    const mimeType = video.mime_type || 'video/mp4';
+
+    if (req.method === 'HEAD') {
+      res.writeHead(200, {
+        'Accept-Ranges': 'bytes',
+        'Content-Length': totalSize,
+        'Content-Type': mimeType,
+        'Content-Disposition': 'inline',
+        'Cache-Control': 'public, max-age=3600, s-maxage=86400',
+      });
+      return res.end();
+    }
+
+    const rangeHeader = req.headers.range;
+    let start = 0;
+    let effectiveChunkSize = INITIAL_PRELOAD_CHUNK_SIZE;
+    let end = Math.min(effectiveChunkSize - 1, totalSize - 1);
+
+    if (rangeHeader) {
+      const parts = rangeHeader.replace(/bytes=/, '').split('-');
+      const parsedStart = parseInt(parts[0], 10);
+      if (!isNaN(parsedStart)) {
+        start = parsedStart;
+      }
+      effectiveChunkSize = start === 0 ? INITIAL_PRELOAD_CHUNK_SIZE : DEFAULT_CHUNK_SIZE;
+      if (parts[1]) {
+        const parsedEnd = parseInt(parts[1], 10);
+        if (!isNaN(parsedEnd)) {
+          end = Math.min(parsedEnd, start + effectiveChunkSize - 1, totalSize - 1);
+        }
+      } else {
+        end = Math.min(start + effectiveChunkSize - 1, totalSize - 1);
+      }
+    }
+
+    if (start >= totalSize) {
+      res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+      return res.end();
+    }
+
+    const contentLength = end - start + 1;
+    const s3Cmd = new GetObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: video.s3_key,
+      Range: `bytes=${start}-${end}`,
+    });
+
+    const s3Res = await s3.send(s3Cmd);
+
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': contentLength,
+      'Content-Type': mimeType,
+      'Content-Disposition': 'inline',
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+
+    s3Res.Body.pipe(res);
+  } catch (err) {
+    console.error('Video stream error:', err);
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to stream video: ' + err.message });
+    }
+  }
+}
+
+app.head('/api/intros/stream', handleIntroStream);
+app.get('/api/intros/stream', handleIntroStream);
+
+// Admin: List all intro videos
+app.get('/api/admin/intros', async (req, res) => {
+  const session = await verifySession(req);
+  if (!session.authenticated) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const rows = await sql`
+      SELECT
+        iv.id, iv.slug, iv.title, iv.company_name, iv.s3_key,
+        iv.mime_type, iv.file_size, iv.is_active, iv.paired_resume_id,
+        iv.created_at, iv.updated_at,
+        r.title as resume_title, r.target_company as resume_company, r.target_role as resume_role
+      FROM public.intro_videos iv
+      LEFT JOIN portfolio_resume r ON r.id = iv.paired_resume_id
+      ORDER BY iv.created_at DESC;
+    `;
+    return res.json(rows);
+  } catch (err) {
+    console.error('Admin list intros error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Create intro video
+app.post('/api/admin/intros', async (req, res) => {
+  const session = await verifySession(req);
+  if (!session.authenticated) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const {
+      slug,
+      title,
+      company_name,
+      s3_key,
+      mime_type = 'video/mp4',
+      file_size = 0,
+      is_active = true,
+      paired_resume_id = null,
+    } = req.body;
+
+    if (!company_name || !company_name.trim()) {
+      return res.status(400).json({ error: 'Company name is required.' });
+    }
+
+    const cleanSlug = normalizeIntroSlug(slug || company_name);
+    if (!cleanSlug) {
+      return res.status(400).json({ error: 'A valid URL slug is required.' });
+    }
+
+    if (!s3_key || !s3_key.trim()) {
+      return res.status(400).json({ error: 'S3 key for the video is required.' });
+    }
+
+    const existing = await sql`
+      SELECT id FROM public.intro_videos WHERE LOWER(slug) = LOWER(${cleanSlug}) LIMIT 1;
+    `;
+    if (existing && existing.length > 0) {
+      return res.status(400).json({ error: `The URL slug "${cleanSlug}" is already in use. Please choose another.` });
+    }
+
+    const videoTitle = title?.trim() || `Video Introduction - ${company_name.trim()}`;
+    const newId = crypto.randomUUID();
+
+    const inserted = await sql`
+      INSERT INTO public.intro_videos (
+        id, slug, title, company_name, s3_key, mime_type, file_size, is_active, paired_resume_id, created_at, updated_at
+      ) VALUES (
+        ${newId}, ${cleanSlug}, ${videoTitle}, ${company_name.trim()}, ${s3_key.trim()},
+        ${mime_type}, ${parseInt(String(file_size || 0), 10) || 0}, ${Boolean(is_active)}, ${paired_resume_id || null}, NOW(), NOW()
+      )
+      RETURNING *;
+    `;
+
+    return res.status(201).json(inserted[0]);
+  } catch (err) {
+    console.error('Admin create intro error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Presigned S3 upload URL
+app.post('/api/admin/intros/upload-url', async (req, res) => {
+  const session = await verifySession(req);
+  if (!session.authenticated) return res.status(401).json({ error: 'Unauthorized' });
+
+  try {
+    const { contentType = 'video/mp4', slug } = req.body;
+    const baseSlug = normalizeIntroSlug(slug || 'intro');
+    const s3Key = `intros/${baseSlug || 'video'}-${Date.now()}.mp4`;
+
+    const command = new PutObjectCommand({
+      Bucket: S3_BUCKET,
+      Key: s3Key,
+      ContentType: contentType,
+    });
+
+    const uploadUrl = await getSignedUrl(s3, command, { expiresIn: 3600 });
+    return res.json({ uploadUrl, s3Key, bucket: S3_BUCKET });
+  } catch (err) {
+    console.error('Presigned URL error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Update intro video
+app.put('/api/admin/intros/:id', async (req, res) => {
+  const session = await verifySession(req);
+  if (!session.authenticated) return res.status(401).json({ error: 'Unauthorized' });
+
+  const { id } = req.params;
+  try {
+    const { slug, title, company_name, s3_key, mime_type, file_size, is_active, paired_resume_id } = req.body;
+
+    const existingRows = await sql`SELECT * FROM public.intro_videos WHERE id = ${id} LIMIT 1;`;
+    if (!existingRows || existingRows.length === 0) {
+      return res.status(404).json({ error: 'Intro video not found.' });
+    }
+    const current = existingRows[0];
+
+    let cleanSlug = current.slug;
+    if (slug !== undefined) {
+      cleanSlug = normalizeIntroSlug(slug);
+      if (!cleanSlug) return res.status(400).json({ error: 'Slug cannot be empty.' });
+      const slugCheck = await sql`
+        SELECT id FROM public.intro_videos WHERE LOWER(slug) = LOWER(${cleanSlug}) AND id != ${id} LIMIT 1;
+      `;
+      if (slugCheck && slugCheck.length > 0) {
+        return res.status(400).json({ error: `The URL slug "${cleanSlug}" is already taken by another intro.` });
+      }
+    }
+
+    const updatedCompanyName = company_name !== undefined ? company_name.trim() : current.company_name;
+    const updatedTitle = title !== undefined && title.trim()
+      ? title.trim()
+      : (updatedCompanyName ? `Video Introduction - ${updatedCompanyName}` : current.title);
+    const updatedS3Key = s3_key !== undefined ? s3_key.trim() : current.s3_key;
+    const updatedMime = mime_type !== undefined ? mime_type : current.mime_type;
+    const updatedFileSize = file_size !== undefined ? (parseInt(String(file_size), 10) || 0) : current.file_size;
+    const updatedIsActive = is_active !== undefined ? Boolean(is_active) : current.is_active;
+    const updatedPairedResume = paired_resume_id !== undefined ? (paired_resume_id || null) : current.paired_resume_id;
+
+    const updated = await sql`
+      UPDATE public.intro_videos
+      SET
+        slug = ${cleanSlug},
+        title = ${updatedTitle},
+        company_name = ${updatedCompanyName},
+        s3_key = ${updatedS3Key},
+        mime_type = ${updatedMime},
+        file_size = ${updatedFileSize},
+        is_active = ${updatedIsActive},
+        paired_resume_id = ${updatedPairedResume},
+        updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING *;
+    `;
+
+    return res.json(updated[0]);
+  } catch (err) {
+    console.error('Admin update intro error:', err);
+    return res.status(500).json({ error: err.message });
+  }
+});
+
+// Admin: Delete intro video
+app.delete('/api/admin/intros/:id', async (req, res) => {
+  const session = await verifySession(req);
+  if (!session.authenticated) return res.status(401).json({ error: 'Unauthorized' });
+
+  const { id } = req.params;
+  try {
+    await sql`DELETE FROM public.intro_videos WHERE id = ${id};`;
+    return res.json({ success: true, id });
+  } catch (err) {
+    console.error('Admin delete intro error:', err);
     return res.status(500).json({ error: err.message });
   }
 });

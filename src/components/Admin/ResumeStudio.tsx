@@ -9,7 +9,9 @@ import {
   Check, 
   AlertCircle,
   FileCode,
-  BookOpen
+  BookOpen,
+  Tag,
+  X
 } from 'lucide-react';
 import axios from 'axios';
 import { TEMPLATES, JAKE_RESUME_TEMPLATE } from './templates';
@@ -25,6 +27,11 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
   const [currentCode, setCurrentCode] = useState<string>(JAKE_RESUME_TEMPLATE);
   const [documentTitle, setDocumentTitle] = useState<string>('Shreya_Roy_Resume.tex');
   const [currentResumeId, setCurrentResumeId] = useState<string | null>(null);
+  const [targetCompany, setTargetCompany] = useState<string>('');
+  const [targetRole, setTargetRole] = useState<string>('');
+  const [showMetaModal, setShowMetaModal] = useState(false);
+  const [tempCompany, setTempCompany] = useState('');
+  const [tempRole, setTempRole] = useState('');
 
   // Saved resumes and master context
   const [savedResumes, setSavedResumes] = useState<Array<{ id: string; title: string }>>([]);
@@ -143,6 +150,8 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
         setActiveFileKey(`resume:${resume.id}`);
         setDocumentTitle(resume.title.endsWith('.tex') ? resume.title : `${resume.title}.tex`);
         setCurrentResumeId(resume.id);
+        setTargetCompany(resume.target_company || '');
+        setTargetRole(resume.target_role || '');
         setCurrentCode(resume.latex_content);
         handleCompile(resume.latex_content);
       }
@@ -219,6 +228,8 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
         id: currentResumeId,
         title: documentTitle,
         latex: currentCode,
+        target_company: targetCompany,
+        target_role: targetRole,
       });
       setSaveSuccess(true);
       setTimeout(() => setSaveSuccess(false), 2000);
@@ -238,6 +249,8 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
       const res = await axios.post('/api/resumes', {
         title: saveAsName.trim(),
         latex: currentCode,
+        target_company: targetCompany,
+        target_role: targetRole,
       });
 
       if (res.data?.resume) {
@@ -272,6 +285,40 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
             <Sparkles size={14} />
             AI Resume Tailor & Chat
           </button>
+
+          {activeFileKey !== 'master-context' && (
+            <div className="hidden lg:flex items-center gap-1.5">
+              {targetCompany || targetRole ? (
+                <button
+                  onClick={() => {
+                    setTempCompany(targetCompany);
+                    setTempRole(targetRole);
+                    setShowMetaModal(true);
+                  }}
+                  className="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/15 border border-sky-400/30 text-sky-300 hover:bg-sky-500/25 transition-colors"
+                  title="Edit Target Company & Job Role"
+                >
+                  <Tag size={12} />
+                  <span className="max-w-[180px] truncate">
+                    {[targetCompany, targetRole].filter(Boolean).join(' • ')}
+                  </span>
+                </button>
+              ) : (
+                <button
+                  onClick={() => {
+                    setTempCompany(targetCompany);
+                    setTempRole(targetRole);
+                    setShowMetaModal(true);
+                  }}
+                  className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white/5 border border-dashed border-sky-400/40 text-sky-300 hover:bg-white/10 transition-colors"
+                  title="Assign Target Company & Role"
+                >
+                  <Tag size={12} />
+                  <span>+ Company & Role</span>
+                </button>
+              )}
+            </div>
+          )}
         </div>
 
         <div className="flex items-center gap-2">
@@ -540,6 +587,70 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
         currentLatex={currentCode}
         masterContext={masterContext}
       />
+
+      {/* Assign / Edit Company & Role Modal */}
+      {showMetaModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md">
+          <div className="w-full max-w-md p-6 rounded-2xl bg-[#0e0e16] border border-white/15 shadow-2xl space-y-4">
+            <div className="flex items-center justify-between border-b border-white/10 pb-3">
+              <h3 className="font-bold text-sm text-indigo-300 flex items-center gap-2">
+                <Tag size={15} /> Assign Target Company & Job Role
+              </h3>
+              <button onClick={() => setShowMetaModal(false)} className="text-slate-400 hover:text-white">
+                <X size={16} />
+              </button>
+            </div>
+
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                setTargetCompany(tempCompany.trim());
+                setTargetRole(tempRole.trim());
+                setShowMetaModal(false);
+              }}
+              className="space-y-4 text-xs"
+            >
+              <div>
+                <label className="block font-semibold text-slate-300 mb-1.5">Target Company</label>
+                <input
+                  type="text"
+                  value={tempCompany}
+                  onChange={(e) => setTempCompany(e.target.value)}
+                  placeholder="e.g. WorkReady Labs, Google"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div>
+                <label className="block font-semibold text-slate-300 mb-1.5">Target Job Role</label>
+                <input
+                  type="text"
+                  value={tempRole}
+                  onChange={(e) => setTempRole(e.target.value)}
+                  placeholder="e.g. Software Engineering Intern"
+                  className="w-full px-3.5 py-2 rounded-xl bg-white/5 border border-white/10 text-white focus:outline-none focus:border-indigo-500"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setShowMetaModal(false)}
+                  className="px-4 py-2 rounded-xl border border-white/10 text-slate-300 font-medium"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold"
+                >
+                  Apply Details
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
 
     </div>
   );
