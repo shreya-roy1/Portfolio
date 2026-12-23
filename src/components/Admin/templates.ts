@@ -1,5 +1,5 @@
 // Industry-Standard Jake's Resume LaTeX Template tailored for Shreya Roy
-export const JAKE_RESUME_TEMPLATE = `\\documentclass[letterpaper,11pt]{article}
+export const JAKE_RESUME_TEMPLATE = `\\documentclass[letterpaper,10pt]{article}
 
 \\usepackage{latexsym}
 \\usepackage[empty]{fullpage}
@@ -20,109 +20,113 @@ export const JAKE_RESUME_TEMPLATE = `\\documentclass[letterpaper,11pt]{article}
 \\fancyfoot{}
 \\renewcommand{\\headrulewidth}{0pt}
 \\renewcommand{\\footrulewidth}{0pt}
+\\setlength{\\footskip}{4.1pt}
 
-\\addtolength{\\oddsidemargin}{-0.5in}
-\\addtolength{\\evensidemargin}{-0.5in}
-\\addtolength{\\textwidth}{1in}
-\\addtolength{\\topmargin}{-.5in}
-\\addtolength{\\textheight}{1.0in}
+% Margins tuned for balanced 1-page layout
+\\addtolength{\\oddsidemargin}{-0.55in}
+\\addtolength{\\evensidemargin}{-0.55in}
+\\addtolength{\\textwidth}{1.1in}
+\\addtolength{\\topmargin}{-0.68in}
+\\addtolength{\\textheight}{1.36in}
 
 \\urlstyle{same}
-
 \\raggedbottom
 \\raggedright
 \\setlength{\\tabcolsep}{0in}
 
 \\titleformat{\\section}{
-  \\vspace{-4pt}\\scshape\\raggedright\\large
-}{}{0em}{}[\\color{black}\\titlerule \\vspace{-5pt}]
+  \\vspace{-5.5pt}\\scshape\\raggedright\\large
+}{}{0em}{}[\\color{black}\\titlerule \\vspace{-4pt}]
 
 \\pdfgentounicode=1
 
 \\newcommand{\\resumeItem}[1]{
   \\item\\small{
-    {#1 \\vspace{-2pt}}
+    {#1 \\vspace{-1pt}}
   }
 }
 
 \\newcommand{\\resumeSubheading}[4]{
-  \\vspace{-2pt}\\item
-    \\begin{tabular*}{0.97\\textwidth}[t]{l@{\\extracolsep{\\fill}}r}
+  \\vspace{-1pt}\\item
+    \\begin{tabular*}{1.0\\textwidth}[t]{l@{\\extracolsep{\\fill}}r}
       \\textbf{#1} & #2 \\\\
-      \\textit{\\small#3} & \\textit{\\small #4} \\\\
-    \\end{tabular*}\\vspace{-7pt}
+      \\textit{\\small #3} & \\textit{\\small #4} \\\\
+    \\end{tabular*}\\vspace{-3pt}
 }
 
 \\newcommand{\\resumeProjectHeading}[2]{
-    \\item
-    \\begin{tabular*}{0.97\\textwidth}{l@{\\extracolsep{\\fill}}r}
-      \\small#1 & #2 \\\\
-    \\end{tabular*}\\vspace{-7pt}
+    \\vspace{2pt}\\item
+    \\begin{tabular*}{1.0\\textwidth}{l@{\\extracolsep{\\fill}}r}
+      \\small #1 & \\small #2 \\\\
+    \\end{tabular*}\\vspace{-2.5pt}
 }
 
 \\newcommand{\\resumeSubItem}[1]{\\resumeItem{#1}\\vspace{-4pt}}
 
 \\renewcommand\\labelitemii{\\$\\vcenter{\\hbox{\\tiny\\$\\bullet\\$}}\\$}
 
-\\newcommand{\\resumeSubHeadingListStart}{\\begin{itemize}[leftmargin=0.15in, label={}]}
-\\newcommand{\\resumeSubHeadingListEnd}{\\end{itemize}}
-\\newcommand{\\resumeItemListStart}{\\begin{itemize}}
-\\newcommand{\\resumeItemListEnd}{\\end{itemize}\\vspace{-4pt}}
+\\newcommand{\\resumeSubHeadingListStart}{\\begin{itemize}[leftmargin=0.0in, label={}, itemsep=1pt, parsep=0pt, topsep=1pt]}
+\\newcommand{\\resumeSubHeadingListEnd}{\\end{itemize}\\vspace{-2pt}}
+\\newcommand{\\resumeItemListStart}{\\begin{itemize}[leftmargin=0.17in, itemsep=1pt, parsep=0pt, topsep=1.5pt]}
+\\newcommand{\\resumeItemListEnd}{\\end{itemize}\\vspace{0.5pt}}
 
 \\begin{document}
 
 \\begin{center}
-    \\textbf{\\Huge \\scshape Shreya Roy} \\\\ \\vspace{2pt}
-    \\small \\faEnvelope\\ \\href{mailto:shreya.roy1818@gmail.com}{\\underline{shreya.roy1818@gmail.com}} $|$ 
-    \\faGithub\\ \\href{https://github.com/shreya-roy1}{\\underline{github.com/shreya-roy1}} $|$
-    \\faLinkedin\\ \\href{https://linkedin.com/in/shreya-roy1}{\\underline{linkedin.com/in/shreya-roy1}} \\\\
+    \\textbf{\\Huge Shreya Roy} \\\\ \\vspace{3pt}
+    \\small \\faEnvelope\\ \\href{mailto:shreya.roy1818@gmail.com}{shreya.roy1818@gmail.com} $|$ 
+    \\faGithub\\ \\href{https://github.com/shreya-roy1}{github.com/shreya-roy1} $|$
+    \\faLinkedin\\ \\href{https://linkedin.com/in/shreya-roy1}{linkedin.com/in/shreya-roy1} \\\\
     \\vspace{2pt}
     \\small Full-Stack Engineer $|$ Cybersecurity \\& Machine Learning Specialist
 \\end{center}
+\\vspace{-2pt}
 
 \\section{Education}
   \\resumeSubHeadingListStart
     \\resumeSubheading
       {Bachelor of Technology in Computer Science \\& Engineering}{2022 -- 2026}
-      {Undergraduate Studies; CGPA: 8.8 / 10.0}{Kolkata, India}
+      {Undergraduate Studies; \\textbf{CGPA: 8.8 / 10.0}}{Kolkata, India}
   \\resumeSubHeadingListEnd
 
 \\section{Technical Skills}
- \\begin{itemize}[leftmargin=0.15in, label={}]
+ \\begin{itemize}[leftmargin=0.0in, label={}, itemsep=0pt, parsep=0pt, topsep=2pt]
     \\small{\\item{
-     \\textbf{Languages}{: Python, C++, TypeScript, JavaScript, SQL, HTML5/CSS3} \\\\
-     \\textbf{Frameworks \\& Libraries}{: React.js, Vite, Node.js, Express, Tailwind CSS, Framer Motion} \\\\
-     \\textbf{Developer Tools \\& Cloud}{: Git, GitHub, PostgreSQL, Docker, Linux, RESTful APIs, AWS S3} \\\\
-     \\textbf{Core Competencies}{: Cybersecurity, Threat Detection, Cryptography, Machine Learning, Data Structures \\& Algorithms}
+     \\textbf{Languages}: Python, C++, TypeScript, JavaScript, SQL, HTML5/CSS3 \\\\[2.5pt]
+     \\textbf{Frameworks \\& Libraries}: React.js, Vite, Node.js, Express, Tailwind CSS, Framer Motion \\\\[2.5pt]
+     \\textbf{Developer Tools \\& Cloud}: Git, GitHub, PostgreSQL, Docker, Linux, RESTful APIs, AWS S3 \\\\[2.5pt]
+     \\textbf{Core Competencies}: Cybersecurity, Threat Detection, Cryptography, Machine Learning, Data Structures \\& Algorithms
     }}
  \\end{itemize}
+\\vspace{-1pt}
 
 \\section{Featured Projects}
     \\resumeSubHeadingListStart
       
+      \\vspace{-2pt}
       \\resumeProjectHeading
-          {\\textbf{Phishing-Sentinel} $|$ \\emph{Python, Machine Learning, Scikit-Learn, Security} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/Phishing-Sentinel}{\\textbf{GitHub}}}{2025}
+          {\\href{https://github.com/shreya-roy1/Phishing-Sentinel}{\\textbf{Phishing-Sentinel} {\\scriptsize\\faExternalLink*}} $|$ \\emph{Python, Machine Learning, Scikit-Learn, Security} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/Phishing-Sentinel}{\\textbf{GitHub}}}{2025}
           \\resumeItemListStart
             \\resumeItem{Architected a machine learning detection model identifying zero-day phishing attacks with over 96\\% classification accuracy.}
             \\resumeItem{Extracted 30+ linguistic and structural features from URL datasets to mitigate domain spoofing in real time.}
           \\resumeItemListEnd
 
       \\resumeProjectHeading
-          {\\textbf{EchoMind} $|$ \\emph{TypeScript, React, Node.js, NLP, Tailwind CSS} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/EchoMind}{\\textbf{GitHub}}}{2025}
+          {\\href{https://github.com/shreya-roy1/EchoMind}{\\textbf{EchoMind} {\\scriptsize\\faExternalLink*}} $|$ \\emph{TypeScript, React, Node.js, NLP, Tailwind CSS} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/EchoMind}{\\textbf{GitHub}}}{2025}
           \\resumeItemListStart
             \\resumeItem{Developed an AI-driven conversational intelligence workspace delivering real-time sentiment telemetry and query assistance.}
             \\resumeItem{Engineered clean reactive components with optimized re-renders and sub-100ms state synchronization.}
           \\resumeItemListEnd
 
       \\resumeProjectHeading
-          {\\textbf{OmniShield} $|$ \\emph{Python, Network Protocol Analysis, System Security} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/OmniShield}{\\textbf{GitHub}}}{2024}
+          {\\href{https://github.com/shreya-roy1/OmniShield}{\\textbf{OmniShield} {\\scriptsize\\faExternalLink*}} $|$ \\emph{Python, Network Protocol Analysis, System Security} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/OmniShield}{\\textbf{GitHub}}}{2024}
           \\resumeItemListStart
             \\resumeItem{Constructed a comprehensive system protection and endpoint monitoring suite analyzing network packets to intercept unauthorized access.}
             \\resumeItem{Automated real-time anomaly alerting and firewall rule updates to shield local environments from intrusion.}
           \\resumeItemListEnd
 
       \\resumeProjectHeading
-          {\\textbf{websocket-kanban} $|$ \\emph{React, WebSockets, Node.js, Express} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/websocket-kanban}{\\textbf{GitHub}}}{2024}
+          {\\href{https://github.com/shreya-roy1/websocket-kanban}{\\textbf{websocket-kanban} {\\scriptsize\\faExternalLink*}} $|$ \\emph{React, WebSockets, Node.js, Express} $|$ \\faGithub\\ \\href{https://github.com/shreya-roy1/websocket-kanban}{\\textbf{GitHub}}}{2024}
           \\resumeItemListStart
             \\resumeItem{Engineered a real-time collaborative task management board utilizing WebSockets for multi-client concurrent synchronization.}
             \\resumeItem{Implemented optimistic UI updates and state management to guarantee smooth drag-and-drop interactions.}
@@ -131,11 +135,9 @@ export const JAKE_RESUME_TEMPLATE = `\\documentclass[letterpaper,11pt]{article}
     \\resumeSubHeadingListEnd
 
 \\section{Certifications \\& Honors}
-  \\begin{itemize}[leftmargin=0.15in, label={}]
-    \\small{\\item{
-     \\textbf{Cybersecurity Defense Competency}{: Recognized in regional security hackathons for vulnerability exploitation prevention.} \\\\
-     \\textbf{Open Source Contributor}{: Actively maintaining 25+ open-source repositories spanning security models, tools, and modern web apps.}
-    }}
+  \\begin{itemize}[leftmargin=0.0in, label={}, itemsep=3pt, parsep=0pt, topsep=2pt]
+    \\small{\\item{\\textbf{Cybersecurity Defense Competency}: Recognized in regional security hackathons for vulnerability exploitation prevention.}}
+    \\small{\\item{\\textbf{Open Source Contributor}: Actively maintaining 25+ open-source repositories spanning security models, tools, and modern web apps.}}
   \\end{itemize}
 
 \\end{document}
