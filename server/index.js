@@ -551,17 +551,22 @@ async function handleResumeRender(req, res) {
     }
 
     const resume = resolution.match;
-    const cacheKey = `${resume.id}_${new Date(resume.updated_at).getTime()}`;
+    const updatedMs = new Date(resume.updated_at).getTime();
+    const cacheKey = `${resume.id}_${updatedMs}`;
     const safeTitle = (resume.title || 'Shreya_Roy_Resume')
       .replace(/\.tex$/i, '')
       .replace(/[^a-zA-Z0-9_\-]/g, '_');
     const downloadFilename = `${safeTitle}.pdf`;
+    const isVersionedMatch = req.query.v && String(req.query.v) === String(updatedMs);
+    const cacheControlHeader = isVersionedMatch
+      ? 'public, max-age=31536000, immutable'
+      : 'no-cache, no-store, must-revalidate';
 
     // HTTP 304 If-None-Match check
     const clientEtag = req.headers['if-none-match'];
     if (clientEtag && clientEtag.replace(/^W\//, '') === `"${cacheKey}"`) {
       res.setHeader('ETag', `"${cacheKey}"`);
-      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+      res.setHeader('Cache-Control', cacheControlHeader);
       return res.status(304).end();
     }
 
@@ -571,7 +576,7 @@ async function handleResumeRender(req, res) {
       res.setHeader('Content-Type', 'application/pdf');
       res.setHeader('Content-Disposition', `inline; filename="${downloadFilename}"`);
       res.setHeader('ETag', `"${cacheKey}"`);
-      res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+      res.setHeader('Cache-Control', cacheControlHeader);
       return res.send(cachedBuffer);
     }
 
@@ -591,7 +596,7 @@ async function handleResumeRender(req, res) {
     res.setHeader('Content-Type', 'application/pdf');
     res.setHeader('Content-Disposition', `inline; filename="${downloadFilename}"`);
     res.setHeader('ETag', `"${cacheKey}"`);
-    res.setHeader('Cache-Control', 'public, max-age=3600, s-maxage=86400, stale-while-revalidate=604800');
+    res.setHeader('Cache-Control', cacheControlHeader);
     return res.send(pdfBuffer);
   } catch (err) {
     console.error('Dynamic resume PDF serving error:', err);
@@ -605,6 +610,7 @@ app.get('/resumes/:filename', handleResumeRender);
 app.get('/resumes', handleResumeRender);
 
 app.get('/api/resumes/resolve', async (req, res) => {
+  res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   const filename = req.query.filename || '';
 
   try {
@@ -639,6 +645,7 @@ app.get('/api/resumes/resolve', async (req, res) => {
     const safeTitle = (resume.title || 'Shreya_Roy_Resume')
       .replace(/\.tex$/i, '')
       .replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const updatedMs = new Date(resume.updated_at).getTime();
 
     return res.json({
       found: true,
@@ -648,7 +655,7 @@ app.get('/api/resumes/resolve', async (req, res) => {
         safe_title: safeTitle,
         target_role: resume.target_role || null,
         target_company: resume.target_company || null,
-        pdf_url: `/api/resumes/render/${encodeURIComponent(safeTitle)}.pdf`,
+        pdf_url: `/api/resumes/render/${encodeURIComponent(safeTitle)}.pdf?v=${updatedMs}`,
       },
     });
   } catch (err) {
