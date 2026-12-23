@@ -8,7 +8,9 @@ import {
   X,
   ExternalLink,
   Plus,
-  Tag
+  Tag,
+  Share2,
+  Check
 } from 'lucide-react';
 import axios from 'axios';
 import { PdfViewer } from '../PdfViewer';
@@ -46,6 +48,21 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
   const [editCompany, setEditCompany] = useState('');
   const [editRole, setEditRole] = useState('');
   const [savingMeta, setSavingMeta] = useState(false);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  const getDirectResumeUrl = (resume: ResumeRecord) => {
+    const safeTitle = (resume.title || 'Shreya_Roy_Resume')
+      .replace(/\.tex$/i, '')
+      .replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/resumes/${encodeURIComponent(safeTitle)}.pdf`;
+  };
+
+  const handleCopyShareLink = (resume: ResumeRecord) => {
+    navigator.clipboard.writeText(getDirectResumeUrl(resume));
+    setCopiedId(resume.id);
+    setTimeout(() => setCopiedId(null), 2000);
+  };
 
   const handleOpenEditMeta = (resume: ResumeRecord) => {
     setEditingResume(resume);
@@ -279,7 +296,7 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
                       <Eye size={14} />
                     </button>
                     <a
-                      href={`/resumes/${resume.title.replace(/\.tex$/i, '').replace(/\s+/g, '_')}.pdf`}
+                      href={getDirectResumeUrl(resume)}
                       target="_blank"
                       rel="noopener noreferrer"
                       className="p-2 rounded-lg bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white transition-colors"
@@ -287,6 +304,17 @@ export const ResumeDisplay: React.FC<ResumeDisplayProps> = ({
                     >
                       <ExternalLink size={14} />
                     </a>
+                    <button
+                      onClick={() => handleCopyShareLink(resume)}
+                      className={`p-2 rounded-lg transition-colors flex items-center gap-1 text-xs font-medium ${
+                        copiedId === resume.id
+                          ? 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40'
+                          : 'bg-white/5 hover:bg-white/10 text-slate-300 hover:text-white'
+                      }`}
+                      title={`Copy direct link: ${getDirectResumeUrl(resume)}`}
+                    >
+                      {copiedId === resume.id ? <Check size={14} /> : <Share2 size={14} />}
+                    </button>
                     <button
                       onClick={() => handleOpenEditMeta(resume)}
                       className="p-2 rounded-lg bg-white/5 hover:bg-sky-500/20 text-sky-400 hover:text-sky-300 transition-colors"

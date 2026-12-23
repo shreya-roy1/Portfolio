@@ -11,7 +11,9 @@ import {
   FileCode,
   BookOpen,
   Tag,
-  X
+  X,
+  Share2,
+  ExternalLink
 } from 'lucide-react';
 import axios from 'axios';
 import { TEMPLATES, JAKE_RESUME_TEMPLATE } from './templates';
@@ -32,6 +34,21 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
   const [showMetaModal, setShowMetaModal] = useState(false);
   const [tempCompany, setTempCompany] = useState('');
   const [tempRole, setTempRole] = useState('');
+  const [copiedShareLink, setCopiedShareLink] = useState(false);
+
+  const getDirectResumeUrl = () => {
+    const safeTitle = (documentTitle || 'Shreya_Roy_Resume')
+      .replace(/\.tex$/i, '')
+      .replace(/[^a-zA-Z0-9_\-]/g, '_');
+    const origin = typeof window !== 'undefined' ? window.location.origin : '';
+    return `${origin}/resumes/${encodeURIComponent(safeTitle)}.pdf`;
+  };
+
+  const handleCopyShareLink = () => {
+    navigator.clipboard.writeText(getDirectResumeUrl());
+    setCopiedShareLink(true);
+    setTimeout(() => setCopiedShareLink(false), 2000);
+  };
 
   // Saved resumes and master context
   const [savedResumes, setSavedResumes] = useState<Array<{ id: string; title: string }>>([]);
@@ -362,6 +379,33 @@ export const ResumeStudio: React.FC<ResumeStudioProps> = ({ initialResumeId }) =
           >
             Save As...
           </button>
+
+          {/* Direct Resume Share Link */}
+          {currentResumeId && activeFileKey !== 'master-context' && (
+            <div className="flex items-center">
+              <button
+                onClick={handleCopyShareLink}
+                className={`px-3 py-1.5 rounded-l-lg font-semibold flex items-center gap-1.5 border transition-colors ${
+                  copiedShareLink
+                    ? 'bg-emerald-600 border-emerald-500 text-white'
+                    : 'bg-white/5 hover:bg-white/15 border-white/15 text-slate-200'
+                }`}
+                title={`Copy direct link: ${getDirectResumeUrl()}`}
+              >
+                {copiedShareLink ? <Check size={13} /> : <Share2 size={13} />}
+                <span>{copiedShareLink ? 'Copied!' : 'Share'}</span>
+              </button>
+              <a
+                href={getDirectResumeUrl()}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="px-2.5 py-1.5 rounded-r-lg bg-white/5 hover:bg-white/15 border border-l-0 border-white/15 text-sky-400 flex items-center"
+                title="Open direct resume link"
+              >
+                <ExternalLink size={13} />
+              </a>
+            </div>
+          )}
         </div>
       </div>
 
