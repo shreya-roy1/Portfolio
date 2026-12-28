@@ -227,6 +227,74 @@ app.get('/api/projects', async (req, res) => {
   }
 });
 
+function isBlockedProbeHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host) return true;
+  if (host === 'localhost' || host === '127.0.0.1' || host === '::1' || host === '0.0.0.0') {
+    return true;
+  }
+  return /^(10\.|192\.168\.|169\.254\.|172\.(1[6-9]|2\d|3[01])\.)/.test(host);
+}
+
+app.get('/api/projects/probe-demo', async (req, res) => {
+  const rawUrl = req.query?.url;
+  if (!rawUrl || typeof rawUrl !== 'string') {
+    return res.status(400).json({ exists: false, error: 'Missing url' });
+  }
+
+  let parsed;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return res.status(400).json({ exists: false, error: 'Invalid url' });
+  }
+
+  if (!['http:', 'https:'].includes(parsed.protocol) || isBlockedProbeHost(parsed.hostname)) {
+    return res.status(400).json({ exists: false, error: 'Unsupported url' });
+  }
+
+  res.setHeader('Cache-Control', 'public, max-age=300, s-maxage=300');
+
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 3500);
+
+  try {
+    let response = await fetch(parsed.toString(), {
+      method: 'HEAD',
+      redirect: 'follow',
+      signal: controller.signal,
+    });
+
+    if (response.status === 405 || response.status === 501) {
+      response = await fetch(parsed.toString(), {
+        method: 'GET',
+        headers: { Range: 'bytes=0-0' },
+        redirect: 'follow',
+        signal: controller.signal,
+      });
+      response.body?.cancel?.().catch(() => {});
+    }
+
+    if (!response.ok) {
+      return res.json({ exists: false });
+    }
+
+    const contentType = (response.headers.get('content-type') || '').toLowerCase();
+    if (contentType.startsWith('video/')) {
+      return res.json({ exists: true, mediaType: 'video', contentType });
+    }
+    if (contentType.startsWith('image/')) {
+      return res.json({ exists: true, mediaType: 'image', contentType });
+    }
+
+    return res.json({ exists: false });
+  } catch {
+    return res.json({ exists: false });
+  } finally {
+    clearTimeout(timeout);
+  }
+});
+
 app.post('/api/projects', async (req, res) => {
   const session = await verifySession(req);
   if (!session.authenticated) {

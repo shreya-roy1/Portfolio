@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import { motion } from 'framer-motion';
 import { Star, GitFork, Code, Globe, RefreshCw } from 'lucide-react';
 import FadeIn from '../components/FadeIn';
@@ -162,7 +162,38 @@ export const ProjectsSection: React.FC = () => {
   );
 };
 
+function getPortfolioDemoUrl(homepage: string | null | undefined): string {
+  if (!homepage || typeof homepage !== 'string') return '';
+  const trimmed = homepage.trim();
+  if (!/^https?:\/\//i.test(trimmed)) return '';
+  return `${trimmed.replace(/\/+$/, '')}/demo?portfolio`;
+}
+
 const ProjectCard: React.FC<{ project: ProjectItem; index: number }> = ({ project, index }) => {
+  const portfolioDemoUrl = useMemo(() => getPortfolioDemoUrl(project.homepage), [project.homepage]);
+  const [demoMedia, setDemoMedia] = useState<{ mediaType: 'video' | 'image'; url: string } | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setDemoMedia(null);
+
+    if (!portfolioDemoUrl) return;
+
+    fetch(`/api/projects/probe-demo?url=${encodeURIComponent(portfolioDemoUrl)}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((data) => {
+        if (!active || !data) return;
+        if (data.exists && (data.mediaType === 'video' || data.mediaType === 'image')) {
+          setDemoMedia({ mediaType: data.mediaType, url: portfolioDemoUrl });
+        }
+      })
+      .catch(() => {});
+
+    return () => {
+      active = false;
+    };
+  }, [portfolioDemoUrl]);
+
   return (
     <motion.article
       initial={{ opacity: 0, y: 20 }}
@@ -171,8 +202,38 @@ const ProjectCard: React.FC<{ project: ProjectItem; index: number }> = ({ projec
       transition={{ delay: index * 0.08, duration: 0.5 }}
       className="flex flex-col h-full bg-[#0a0a0f] rounded-2xl border border-white/10 overflow-hidden hover:shadow-[0_8px_30px_rgba(0,0,0,0.5)] hover:border-indigo-500/30 transition-all duration-300 group"
     >
-      {/* Optional Custom Cover Image */}
-      {project.custom_image_url && (
+      {/* Default /demo?portfolio media (photo, gif, or locked video) if available, otherwise custom_image_url */}
+      {demoMedia ? (
+        <a
+          href={demoMedia.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="block w-full h-44 overflow-hidden bg-black/50 border-b border-white/10 relative cursor-pointer"
+          title={`Open ${project.name} demo`}
+        >
+          {demoMedia.mediaType === 'video' ? (
+            <video
+              src={demoMedia.url}
+              autoPlay
+              loop
+              muted
+              playsInline
+              disablePictureInPicture
+              controlsList="nodownload noplaybackrate nofullscreen"
+              onContextMenu={(e) => e.preventDefault()}
+              onError={() => setDemoMedia(null)}
+              className="w-full h-full object-cover pointer-events-none"
+            />
+          ) : (
+            <img
+              src={demoMedia.url}
+              alt={project.name}
+              className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+              onError={() => setDemoMedia(null)}
+            />
+          )}
+        </a>
+      ) : project.custom_image_url ? (
         <div className="w-full h-44 overflow-hidden bg-black/50 border-b border-white/10 relative">
           <img
             src={project.custom_image_url}
@@ -183,7 +244,7 @@ const ProjectCard: React.FC<{ project: ProjectItem; index: number }> = ({ projec
             }}
           />
         </div>
-      )}
+      ) : null}
 
       <div className="p-6 flex flex-col h-full">
         {/* Header */}
